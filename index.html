@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffd02e">
+<title>Jogo do STOP</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800;900&display=swap">
+<style>
+:root{color-scheme:light;--bg:#ffd02e;--ink:#1c1c1c;--card:#fff;--soft:#f1efe6;--line:#1c1c1c33;--red:#c4122f;--h:#0a56a5;--c:#0b6e43}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#1b1c1e;--ink:#f6f3e8;--card:#2a2c2f;--soft:#3a3d41;--line:#ffffff33;--red:#d81e3c;--h:#8cc4ff;--c:#7fdcae}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 Overpass,system-ui,sans-serif}
+main{max-width:560px;margin:auto;padding:16px 16px 48px}
+h1,h2,p{margin:0}h2{font-size:24px;font-weight:800;line-height:1.15}
+button,input{font:inherit;color:inherit}
+button{min-height:48px;padding:8px 18px;border:2px solid var(--ink);border-radius:10px;background:var(--card);font-weight:800;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.45;cursor:default}
+button.go{background:var(--red);border-color:var(--red);color:#fff;font-size:20px;min-height:58px}
+input[type=text]{width:100%;min-height:48px;padding:8px 12px;border:2px solid var(--line);border-radius:10px;background:var(--card);font-weight:600}
+:focus-visible{outline:3px solid var(--h);outline-offset:2px}
+.card{background:var(--card);border-radius:16px;padding:18px;display:grid;gap:14px}
+.stack{display:grid;gap:16px}.row{display:flex;gap:10px;align-items:center}.row>*{flex:1}
+.oct{aspect-ratio:1;clip-path:polygon(29.3% 0,70.7% 0,100% 29.3%,100% 70.7%,70.7% 100%,29.3% 100%,0 70.7%,0 29.3%);background:#fff;display:grid;place-items:center;position:relative;margin:auto;isolation:isolate}
+.oct::before{content:"";position:absolute;inset:4%;z-index:-1;clip-path:inherit;background:var(--red)}
+.oct b{color:#fff;font-weight:900;line-height:1;padding-top:.12em}
+.big{width:min(62vw,250px)}.big b{font-size:clamp(58px,19vw,78px)}.big.one b{font-size:clamp(110px,38vw,150px)}
+.small{width:64px;margin:0}.small b{font-size:36px}
+.h{color:var(--h)}.c{color:var(--c)}
+.muted{opacity:.78;font-size:15px}.center{text-align:center}
+#net{font-size:14px;font-weight:600;text-align:center;min-height:22px;margin-bottom:8px}
+.code{font-size:34px;font-weight:900;letter-spacing:.12em;text-align:center}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0 10px;display:grid;gap:8px}
+.top .row{gap:14px}.top .oct{flex:none}
+.time{font-size:26px;font-weight:900;font-variant-numeric:tabular-nums;line-height:1.1}
+.ask{background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 10px 10px 14px}
+.ask button{flex:none;background:var(--bg);color:var(--ink);border-color:var(--bg)}
+label{display:grid;gap:4px;font-weight:800}
+label small{font-weight:600;color:var(--red);font-size:14px}
+@media(prefers-color-scheme:dark){label small{color:#ff9aa9}}
+.tot{display:grid;grid-template-columns:1fr 1fr;gap:12px;text-align:center}
+.tot div{background:var(--card);border-radius:14px;padding:12px 8px;font-weight:800;overflow-wrap:anywhere}
+.tot strong{display:block;font-size:44px;line-height:1.1;font-weight:900;font-variant-numeric:tabular-nums}
+.ans{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center}
+.ans span{overflow-wrap:anywhere;line-height:1.25;font-weight:600}.ans em{display:block;font-size:14px;font-style:normal;font-weight:800}
+.pts{display:flex;gap:3px}.pts button{width:44px;min-height:44px;padding:0;border:0;background:var(--soft);border-radius:8px}
+.pts button[aria-pressed=true]{background:var(--ink);color:var(--card)}
+.letters{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;font-weight:800}
+.letters i{font-style:normal;width:30px;height:32px;padding-top:2px;border-radius:6px;background:var(--card);display:grid;place-items:center}
+.letters i.used{background:none;opacity:.4;text-decoration:line-through}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{padding:6px 4px;text-align:right;border-bottom:1px solid var(--line);overflow-wrap:anywhere}td:first-child,th:first-child{text-align:left}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600}.chk input{width:24px;height:24px;flex:none;accent-color:var(--red)}
+.link{background:none;border:0;text-decoration:underline;font-weight:600}
+@media(prefers-reduced-motion:no-preference){.pop{animation:pop .35s ease-out}@keyframes pop{0%{transform:scale(.7)}70%{transform:scale(1.07)}}}
+</style>
+</head>
+<body>
+<main>
+  <div id="net" role="status"></div>
+  <div id="app"></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.4/dist/mqtt.min.js" integrity="sha384-Bi12oAdYr14AFkifhhBlMiJVpDvueq9uEXPV1B+vtGzvngGIdSIi/k4kDG+YDnyY" crossorigin="anonymous"></script>
+<script>
+{
+/* ---------- Configuração (fácil de alterar) ---------- */
+const CATS = ['Nomes','Países','Animais','Cores','Comida e bebida','Objetos','Profissões','Partes do corpo','Personagens','Desculpas para chegar atrasado'];
+const LETRAS = 'ABCDEFGHIJLMNOPQRSTUVXZ', EXTRA = 'KWY', PONTOS = [0,5,10,20];
+// Servidores públicos gratuitos que passam as mensagens entre os telemóveis.
+// Usamos três ao mesmo tempo: se um falhar, o jogo continua pelos outros.
+const BROKERS = ['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
+
+/* ---------- Utilidades ---------- */
+const $ = s => document.querySelector(s), app = $('#app');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const store = {
+  get(k){ try { return JSON.parse(localStorage.getItem('stop:'+k)); } catch { return null; } },
+  set(k,v){ try { localStorage.setItem('stop:'+k, JSON.stringify(v)); } catch {} }
+};
+const rnd = n => { // número aleatório uniforme em [0,n)
+  const max = Math.floor(2**32/n)*n, a = new Uint32Array(1);
+  do crypto.getRandomValues(a); while (a[0] >= max);
+  return a[0] % n;
+};
+const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const novoCodigo = () => Array.from({length:8}, () => ABC[rnd(ABC.length)]).join('');
+
+/* ---------- Sala: #CODIGO (convidado) ou #CODIGO-h (quem criou) ---------- */
+const [code, tag] = location.hash.slice(1).toUpperCase().split('-');
+const inRoom = /^[A-Z0-9]{8}$/.test(code || '');
+const me = tag === 'H' ? 'h' : 'c', other = me === 'h' ? 'c' : 'h';
+addEventListener('hashchange', () => location.reload());
+
+/* Três documentos partilhados, cada um com um só autor (evita conflitos):
+   g = jogo (escrito por quem criou a sala), h = criador, c = convidado */
+const docs = { g:null, h:null, c:null };
+let clients = [], key, base, synced = false, lastSeen = Date.now(), seenRound = null, spinning = false, startAt = 0, shown = '';
+
+const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2,'0')).join('');
+const sha = s => crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+async function seal(o){
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const d = new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv}, key, new TextEncoder().encode(JSON.stringify(o))));
+  const out = new Uint8Array(12 + d.length); out.set(iv); out.set(d,12); return out;
+}
+async function open_(b){
+  b = new Uint8Array(b);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)}, key, b.slice(12))));
+}
+async function send(k){
+  if (!docs[k]) return;
+  const data = window.mqtt.Buffer ? window.mqtt.Buffer.from(await seal(docs[k])) : await seal(docs[k]);
+  for (const c of clients) if (c.connected) c.publish(base+k, data, {retain:true, qos:1, properties:{messageExpiryInterval:86400}});
+}
+function write(k, patch){
+  docs[k] = {...docs[k], ...patch, rev: Math.max(Date.now(), (docs[k]?.rev || 0) + 1)};
+  store.set(code+k, docs[k]); send(k);
+}
+const mine = patch => { write(me, patch); changed(); };
+const beat = () => clients.forEach(c => c.connected && c.publish(base+'b'+me, 'x'));
+
+async function connect(){
+  key = await crypto.subtle.importKey('raw', await sha('chave'+code), 'AES-GCM', false, ['encrypt','decrypt']);
+  base = 'jogostop/' + hex(await sha('sala'+code)).slice(0,24) + '/';
+  if (me === 'h') { docs.g = store.get(code+'g'); }
+  docs[me] = store.get(code+me);
+  const start = () => { // espera um pouco pelo estado guardado na sala antes de escrever
+    if (synced) return; synced = true;
+    if (me === 'h' && !docs.g) write('g', novoJogo());
+    write(me, {name: store.get('name')}); changed();
+  };
+  clients = BROKERS.map(url => {
+    const c = mqtt.connect(url, {protocolVersion:5, reconnectPeriod:2000, connectTimeout:8000, keepalive:20, clientId:'stop'+hex(crypto.getRandomValues(new Uint8Array(8)))});
+    c.on('connect', () => {
+      c.subscribe(base+'+', {qos:1}, () => { synced ? ['g','h','c'].forEach(k => (k===me || (k==='g'&&me==='h')) && send(k)) : setTimeout(start,1500); beat(); });
+      net();
+    });
+    c.on('close', net); c.on('error', () => {});
+    c.on('message', async (t, p, pk) => {
+      const k = t.slice(base.length);
+      if (k === 'b'+other) { lastSeen = Date.now(); return net(); }
+      if (!(k in docs) || !p.length) return;
+      try {
+        const o = await open_(p);
+        if (k === other && !pk.retain) lastSeen = Date.now();
+        if (o.rev > (docs[k]?.rev || 0)) { docs[k] = o; store.set(code+k, o); changed(); }
+      } catch {}
+    });
+    return c;
+  });
+  setInterval(() => { beat(); net(); }, 7000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    clients.forEach(c => c.connected || c.reconnect()); beat(); wake();
+  });
+  wake();
+}
+const wake = () => navigator.wakeLock?.request('screen').catch(() => {}); // mantém o ecrã ligado
+function net(){
+  const on = clients.some(c => c.connected), o = docs[other]?.name;
+  $('#net').textContent = !inRoom || !store.get('name') ? '' : !on ? 'A ligar…' : !o ? 'Ligado' : Date.now()-lastSeen < 22000 ? `Ligado com ${o}` : `${o} está sem ligação neste momento`;
+}
+
+/* ---------- Regras do jogo ---------- */
+const novoJogo = () => ({g: novoCodigo().slice(0,4), round:0, letter:'', used:[], kwy: docs.g?.kwy || false, phase:'draw', hist:[]});
+const R = () => docs.g.g + '-' + docs.g.round;
+const nextR = () => docs.g.g + '-' + (docs.g.round + 1);
+const pool = () => [...LETRAS, ...(docs.g.kwy ? EXTRA : '')].sort();
+const left = () => pool().filter(l => !docs.g.used.includes(l));
+const ended = () => ['h','c'].some(s => docs[s]?.end?.R === R()) || ['h','c'].every(s => docs[s]?.give === R());
+const answers = s => docs[s]?.ans?.R === R() ? docs[s].ans.a : null;
+const draft = () => { const d = store.get(code+'draft'); return d?.R === R() ? d.a : CATS.map(() => ''); };
+const okLetter = a => norm(a)[0] === docs.g.letter.toLowerCase();
+
+function mark(i, s){ // a marcação manual mais recente de qualquer um dos dois
+  let best = null;
+  for (const w of ['c','h']) { const m = docs[w]?.marks; const v = m?.R === R() && m.m[i+s]; if (v && (!best || v[1] >= best[1])) best = v; }
+  return best;
+}
+function points(){ // sugestão automática, corrigida pelas marcações manuais
+  const A = {h:answers('h'), c:answers('c')};
+  return CATS.map((_, i) => {
+    const m = {h:mark(i,'h')?.[0], c:mark(i,'c')?.[0]}, r = {};
+    const alive = s => m[s] != null ? m[s] > 0 : okLetter(A[s][i]);
+    for (const [s,o] of [['h','c'],['c','h']])
+      r[s] = m[s] ?? (!alive(s) ? 0 : !alive(o) ? 20 : norm(A[s][i]) === norm(A[o][i]) ? 5 : 10);
+    return r;
+  });
+}
+const sum = (p, s) => p.reduce((t,x) => t + x[s], 0);
+const total = s => docs.g.hist.reduce((t,x) => t + x[s], 0);
+const sig = p => R() + ':' + p.map(x => x.h+'/'+x.c).join();
+
+function changed(){
+  if (!synced || !docs.g) return render();
+  // Terminou a ronda? Bloqueia e envia as minhas respostas.
+  if (docs.g.phase === 'play' && ended() && !answers(me))
+    write(me, {end: docs[me]?.end?.R === R() ? docs[me].end : {R:R(), why:'fim'}, ans:{R:R(), a:draft()}});
+  if (me === 'h') { // só quem criou a sala faz avançar o jogo
+    const G = docs.g, req = k => ['h','c'].some(s => docs[s]?.req === k);
+    if (req('new-'+G.g) && G.phase === 'end') write('g', novoJogo());
+    else if (req('end-'+G.g) && G.phase === 'draw') write('g', {phase:'end'});
+    else if (G.phase === 'draw' && docs.c && req('draw-'+nextR()) && left().length) {
+      const l = left()[rnd(left().length)];
+      write('g', {phase:'play', round:G.round+1, letter:l, used:[...G.used, l]});
+    } else if (G.phase === 'play' && answers('h') && answers('c')) {
+      const p = points(), k = sig(p);
+      if (docs.h.ready === k && docs.c.ready === k) {
+        write('g', {hist:[...G.hist, {l:G.letter, h:sum(p,'h'), c:sum(p,'c')}], phase:'draw'});
+        if (!left().length) write('g', {phase:'end'});
+      }
+    }
+  }
+  render();
+}
+
+/* ---------- Ecrãs ---------- */
+const nome = s => docs[s]?.name || (s === 'h' ? 'Jogador 1' : 'Jogador 2');
+const placar = (h, c) => `<div class="tot"><div class="h">${esc(nome('h'))}<strong>${h}</strong></div><div class="c">${esc(nome('c'))}<strong>${c}</strong></div></div>`;
+const oct = (t, cls) => `<div class="oct ${cls}"><b>${esc(t)}</b></div>`;
+function set(id, html){ // só redesenha quando muda, e mantém o foco
+  if (shown === html) return false;
+  const f = document.activeElement?.id, newView = app.dataset.v !== id;
+  app.innerHTML = html; shown = html; app.dataset.v = id;
+  if (newView) scrollTo(0,0); else if (f) document.getElementById(f)?.focus({preventScroll:true});
+  return true;
+}
+const tabela = () => docs.g.hist.length ? `<div class="card"><table><tr><th>Letra</th><th class="h">${esc(nome('h'))}</th><th class="c">${esc(nome('c'))}</th></tr>${docs.g.hist.map(x => `<tr><td><b>${esc(x.l)}</b></td><td>${+x.h}</td><td>${+x.c}</td></tr>`).join('')}</table></div>` : '';
+
+function render(){
+  net();
+  if (!inRoom || !store.get('name')) return home();
+  if (!synced || !docs.g) return set('wait', `<div class="stack center">${oct('STOP','big')}<p>${synced ? 'À procura da sala… Confirma que quem a criou tem o jogo aberto.' : 'A ligar à sala…'}</p><p class="code">${esc(code)}</p></div>`);
+  const G = docs.g;
+  if (seenRound !== null && G.phase === 'play' && seenRound !== R()) spin();
+  else if (G.phase === 'play' && !startAt) startAt = Date.now();
+  seenRound = G.phase === 'play' ? R() : '';
+  if (G.phase === 'play') return ended() && !spinning ? scoring() : playing();
+  if (G.phase === 'end') return fim();
+  draw();
+}
+
+function home(){
+  const guest = inRoom;
+  if (!set('home', `<form class="stack">${oct('STOP','big')}
+    <div class="card"><label>O teu nome<input type="text" id="name" maxlength="16" required autocomplete="given-name"></label>
+    <button class="go">${guest ? 'Entrar no jogo' : 'Criar sala'}</button></div>
+    ${guest ? '' : `<div class="card"><label>Ou entra com um código<input type="text" id="join" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false"></label><button type="button" id="joinb">Entrar na sala</button></div>`}
+    <p id="err" class="center" role="alert"></p></form>`)) return;
+  $('#name').value = store.get('name') || '';
+  const save = () => { const n = $('#name').value.trim(); if (!n) { $('#err').textContent = 'Escreve primeiro o teu nome.'; $('#name').focus(); } else store.set('name', n); return n; };
+  $('form').onsubmit = e => {
+    e.preventDefault(); if (!save()) return;
+    if (guest) location.reload(); else location.hash = novoCodigo() + '-h';
+  };
+  if (!guest) $('#joinb').onclick = () => {
+    const c = $('#join').value.trim().toUpperCase();
+    if (!/^[A-Z0-9]{8}$/.test(c)) return $('#err').textContent = 'O código tem 8 letras e números.';
+    if (save()) location.hash = c;
+  };
+}
+
+function draw(){
+  const G = docs.g, two = docs.h && docs.c, last = G.hist.at(-1), asked = docs[me]?.req === 'draw-'+nextR();
+  const letters = `<div class="letters" aria-label="Letras">${pool().map(l => `<i class="${G.used.includes(l) ? 'used' : ''}">${l}</i>`).join('')}</div>`;
+  const invite = two ? '' : `<div class="card"><h2>Convida a outra pessoa</h2><p>Envia-lhe a ligação. Não precisa de conta nem de instalar nada.</p><p class="code">${esc(code)}</p><button id="share" class="go">Enviar convite</button><p id="msg" class="muted center" role="status"></p></div>`;
+  set('draw', `<div class="stack">
+    ${two ? placar(total('h'), total('c')) : ''}
+    ${last ? `<p class="center">Ronda ${G.round}, letra ${esc(last.l)}: ${+last.h} para ${esc(nome('h'))}, ${+last.c} para ${esc(nome('c'))}.</p>` : ''}
+    ${invite}${oct(two ? '?' : 'STOP', two ? 'big one' : 'big')}
+    ${two ? `<button class="go" id="draw" ${asked ? 'disabled' : ''}>${asked ? 'A sortear…' : 'Sortear letra'}</button>` : ''}
+    ${letters}
+    ${me === 'h' ? `<label class="chk"><input type="checkbox" id="kwy" ${G.kwy ? 'checked' : ''}>Incluir K, W e Y</label>` : ''}
+    ${tabela()}
+    ${G.hist.length ? '<button class="link" id="fin">Terminar jogo</button>' : ''}</div>`);
+  if ($('#draw')) $('#draw').onclick = () => mine({req:'draw-'+nextR()});
+  if ($('#kwy')) $('#kwy').onchange = e => { write('g', {kwy:e.target.checked}); changed(); };
+  if ($('#fin')) $('#fin').onclick = e => { if (e.target.dataset.ok) mine({req:'end-'+G.g}); else { e.target.dataset.ok = 1; e.target.textContent = 'Toca outra vez para terminar o jogo'; } };
+  if ($('#share')) $('#share').onclick = async () => {
+    const url = location.href.split('#')[0] + '#' + code;
+    try {
+      if (navigator.share) await navigator.share({title:'Jogo do STOP', text:'Anda jogar ao STOP comigo!', url});
+      else { await navigator.clipboard.writeText(url); $('#msg').textContent = 'Ligação copiada.'; }
+    } catch (e) { if (e.name !== 'AbortError') $('#msg').textContent = url; }
+  };
+}
+
+function spin(){ // animação do sorteio, igual nos dois telemóveis
+  spinning = true; startAt = 0;
+  const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  let n = still ? 1 : 18;
+  const step = () => {
+    const b = $('#spin b');
+    if (--n > 0) { if (b) b.textContent = pool()[rnd(pool().length)]; return setTimeout(step, 50 + (18-n)*7); }
+    if (b) { b.textContent = docs.g.letter; $('#spin .oct').classList.add('pop'); }
+    navigator.vibrate?.(80);
+    setTimeout(() => { spinning = false; startAt = Date.now(); render(); $('#a0')?.focus(); }, 900);
+  };
+  setTimeout(step, 0);
+}
+
+const mmss = () => { const s = Math.max(0, Math.floor((Date.now()-startAt)/1000)); return Math.floor(s/60) + ':' + String(s%60).padStart(2,'0'); };
+setInterval(() => { const t = $('#time'); if (t && startAt) t.textContent = mmss(); }, 500);
+
+function playing(){
+  if (spinning) return void set('spin'+R(), `<div class="stack center" id="spin"><h2>Ronda ${docs.g.round}</h2>${oct('?','big one')}<p>Preparem-se…</p></div>`);
+  if (set('play'+R(), `<div class="top"><div class="row">${oct(docs.g.letter,'small')}<div><div class="time" id="time">${'0:00'}</div><div class="${other}" id="prog"></div></div></div><div id="ask"></div></div>
+    <form class="stack">${CATS.map((c,i) => `<label for="a${i}"><span>${c}</span><input type="text" id="a${i}" maxlength="80" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="sentences" enterkeyhint="${i < CATS.length-1 ? 'next' : 'done'}"><small id="e${i}"></small></label>`).join('')}
+    <button type="button" class="go" id="stop">STOP!</button><p class="muted center" id="hint"></p>
+    <button type="button" id="give"></button></form>`)) {
+    const d = draft();
+    CATS.forEach((_, i) => {
+      const el = $('#a'+i); el.value = d[i];
+      el.oninput = () => {
+        const a = CATS.map((_, j) => $('#a'+j).value); store.set(code+'draft', {R:R(), a}); status();
+        clearTimeout(playing.t); playing.t = setTimeout(count, 400);
+      };
+      el.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const n = $('#a'+(i+1)); n ? n.focus() : el.blur(); } };
+    });
+    $('form').onsubmit = e => e.preventDefault();
+    $('#stop').onclick = () => { if (draft().every(a => a.trim())) { navigator.vibrate?.(120); mine({end:{R:R(), why:'stop'}, ans:{R:R(), a:draft()}}); } };
+    $('#give').onclick = () => mine({give: docs[me]?.give === R() ? null : R()});
+  }
+  status();
+}
+function count(){ // só enviamos quantas já estão preenchidas, nunca as respostas
+  if (docs.g?.phase !== 'play' || ended()) return;
+  const n = draft().filter(a => a.trim()).length;
+  if (docs[me]?.fill?.R !== R() || docs[me].fill.n !== n) mine({fill:{R:R(), n}});
+}
+function status(){
+  if (!$('#stop')) return;
+  const d = draft(), n = d.filter(a => a.trim()).length, o = docs[other], g = docs[me]?.give === R(), og = o?.give === R();
+  $('#prog').textContent = `${nome(other)}: ${o?.fill?.R === R() ? o.fill.n : 0} de ${CATS.length}`;
+  d.forEach((a,i) => $('#e'+i).textContent = a.trim() && !okLetter(a) ? `Não começa por ${docs.g.letter}` : '');
+  $('#stop').disabled = n < CATS.length;
+  $('#hint').textContent = n < CATS.length ? `Faltam ${CATS.length-n} para poderes dizer STOP.` : 'Tudo preenchido!';
+  $('#give').textContent = g ? 'Cancelar proposta' : og ? 'Aceitar e terminar a ronda' : 'Letra difícil: propor terminar';
+  const ask = og && !g ? 'o' : g ? 'g' : '';
+  if ($('#ask').dataset.s !== ask) {
+    $('#ask').dataset.s = ask;
+    $('#ask').innerHTML = ask === 'o' ? `<div class="ask row" role="alert"><span>${esc(nome(other))} quer terminar esta ronda.</span><button id="acc">Aceitar</button></div>`
+      : ask === 'g' ? `<div class="ask row" role="status"><span>À espera que ${esc(nome(other))} aceite terminar.</span></div>` : '';
+    if ($('#acc')) $('#acc').onclick = () => mine({give:R()});
+  }
+}
+
+function scoring(){
+  const G = docs.g, who = ['h','c'].filter(s => docs[s]?.end?.R === R() && docs[s].end.why === 'stop');
+  const title = who.length ? `${who.map(nome).join(' e ')} ${who.length > 1 ? 'disseram' : 'disse'} STOP!` : 'Terminaram por acordo';
+  if (!answers('h') || !answers('c')) return void set('sc'+R(), `<div class="stack center">${oct('STOP','big pop')}<h2>${esc(title)}</h2><p>A receber as respostas…</p></div>`);
+  const p = points(), k = sig(p), ok = docs[me].ready === k, ook = docs[other].ready === k;
+  set('sc'+R(), `<div class="stack">
+    <div class="row">${oct(G.letter,'small').replace('small"','small" style="flex:none"')}<h2>${esc(title)}</h2></div>
+    <p class="muted">Os pontos já vêm sugeridos. Toquem num valor para o mudar; muda nos dois telemóveis.</p>
+    ${CATS.map((c,i) => `<section class="card"><b>${c}</b>${['h','c'].map(s => { const a = answers(s)[i].trim(); return `<div class="ans"><span><em class="${s}">${esc(nome(s))}</em>${a ? esc(a) : '<span class="muted">sem resposta</span>'}</span><div class="pts" role="group" aria-label="Pontos de ${esc(nome(s))} em ${c}">${PONTOS.map(v => `<button id="p${i}${s}${v}" data-k="${i}${s}" data-v="${v}" aria-pressed="${p[i][s] === v}">${v}</button>`).join('')}</div></div>`; }).join('')}</section>`).join('')}
+    <h2>Esta ronda</h2>${placar(sum(p,'h'), sum(p,'c'))}
+    <p class="center">Total com esta ronda: <b class="h">${total('h')+sum(p,'h')}</b> – <b class="c">${total('c')+sum(p,'c')}</b></p>
+    <button class="go" id="ready" ${ok ? 'disabled' : ''}>${ok ? `À espera de ${esc(nome(other))}` : 'Confirmar pontos'}</button>
+    <p class="center muted">${ook && !ok ? `${esc(nome(other))} já confirmou.` : 'A ronda fecha quando os dois confirmarem os mesmos pontos.'}</p></div>`);
+  app.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
+    const m = docs[me].marks?.R === R() ? docs[me].marks.m : {};
+    mine({marks:{R:R(), m:{...m, [b.dataset.k]:[+b.dataset.v, (mark(parseInt(b.dataset.k), b.dataset.k.slice(-1))?.[1] || 0) + 1]}}});
+  });
+  $('#ready').onclick = () => mine({ready:k});
+}
+
+function fim(){
+  const h = total('h'), c = total('c');
+  set('end', `<div class="stack">${oct('FIM','big')}<h2 class="center">${h === c ? 'Empate!' : `${esc(nome(h > c ? 'h' : 'c'))} ganhou!`}</h2>${placar(h,c)}${tabela()}<button class="go" id="again">Jogar outra vez</button></div>`);
+  $('#again').onclick = () => mine({req:'new-'+docs.g.g});
+}
+
+/* ---------- Arranque ---------- */
+render();
+if (inRoom && store.get('name')) {
+  if (!window.mqtt) $('#net').textContent = 'Sem ligação à internet. Recarrega a página.';
+  else if (!crypto.subtle) $('#net').textContent = 'Abre o jogo por um endereço https://';
+  else connect();
+}
+}
+</script>
+</body>
+</html>
