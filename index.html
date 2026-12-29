@@ -66,8 +66,8 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,t
 const CATS = ['Nomes','Países','Animais','Cores','Comida e bebida','Objetos','Profissões','Partes do corpo','Personagens','Desculpas para chegar atrasado'];
 const LETRAS = 'ABCDEFGHIJLMNOPQRSTUVXZ', EXTRA = 'KWY', PONTOS = [0,5,10,20];
 // Servidores públicos gratuitos que passam as mensagens entre os telemóveis.
-// Usamos três ao mesmo tempo: se um falhar, o jogo continua pelos outros.
-const BROKERS = ['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
+// Usamos quatro ao mesmo tempo (o primeiro na porta 443, que quase nenhuma rede bloqueia): se um falhar, o jogo continua pelos outros.
+const BROKERS = ['wss://mqtt.eclipseprojects.io/mqtt','wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
 
 /* ---------- Utilidades ---------- */
 const $ = s => document.querySelector(s), app = $('#app');
